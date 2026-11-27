@@ -210,6 +210,11 @@ def send_reply(to: str, subject: str, body: str, ticket_id: str = "") -> dict:
                 break  # wrong password / bad address: another port won't help
     if rec["status"] != "sent":
         rec["status"], rec["error"] = "failed", " | ".join(errors)
+        if "gmail" in c["host"] and errors and all(", logging in:" in e and "closed the connection" in e
+                                                   for e in errors):
+            rec["error"] = ("Gmail blocked the sign-in from this server. This usually happens on cloud hosts: "
+                            "check the Gmail inbox for a 'Sign-in attempt blocked' / security alert and confirm "
+                            "it was you, or send through an SMTP relay such as Brevo. Details: " + rec["error"])
     _log(rec)
     return rec
 

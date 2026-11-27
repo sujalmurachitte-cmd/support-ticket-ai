@@ -134,3 +134,13 @@ def test_wrong_password_is_not_retried(monkeypatch):
     FakeSMTP.fail_login = True
     mailer.send_reply("c@example.com", "Re: x", "Body")
     assert len(FakeSMTP.instances) == 1
+
+
+def test_gmail_login_hangup_is_explained(monkeypatch):
+    gmail(monkeypatch)
+
+    def hang_up(self, user, password):
+        raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+    monkeypatch.setattr(FakeSMTP, "login", hang_up)
+    rec = mailer.send_reply("c@example.com", "Re: x", "Body")
+    assert rec["status"] == "failed" and "blocked the sign-in" in rec["error"]
