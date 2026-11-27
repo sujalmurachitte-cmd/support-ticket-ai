@@ -137,6 +137,13 @@ export ANTHROPIC_API_KEY=...     # or put it in .env (see .env.example); never c
 - Without a key, or if the call fails, it runs in **offline mode**: templates plus retrieved policy bullets, with no free-text generation.
 - The UI and API always report which mode was used.
 
+### Sign-in
+The dashboard opens with a sign-in screen.
+- Default login: **`admin` / `Support@2026`**.
+- Set `APP_USERNAME` and `APP_PASSWORD` in `.env`, or in **Settings → Secrets** on Streamlit Cloud, to replace the defaults. Do this before sharing the app, because the defaults are visible in this repository.
+- After 5 wrong passwords, the session is locked for 60 seconds.
+- A **Sign out** button is in the sidebar.
+
 ### E-mail replies
 Agents can send the reviewed reply straight to the customer from the dashboard.
 - Set `SMTP_USER` and `SMTP_PASSWORD` (plus optional `SMTP_FROM`) in `.env`, or in **Settings → Secrets** on Streamlit Cloud.

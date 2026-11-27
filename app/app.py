@@ -38,7 +38,7 @@ def _load_streamlit_secrets() -> None:
 
 
 _load_streamlit_secrets()
-from src import ingest, mailer  # noqa: E402  (mailer also loads .env)
+from src import auth, ingest, mailer  # noqa: E402  (mailer also loads .env)
 
 API_URL = os.getenv("API_URL", "").rstrip("/")
 MAX_BULK = 500
@@ -81,6 +81,10 @@ st.markdown("""
 .status code {font-size:.8rem;}
 .brand {display:flex; align-items:center; gap:10px; font-weight:650; font-size:1.05rem; margin-bottom:2px;}
 .brand .logo {width:32px; height:32px; border-radius:8px;}
+.login-head {text-align:center; margin:6vh 0 18px;}
+.login-head .logo {width:48px; height:48px; border-radius:12px; margin:0 auto 14px;}
+.login-head h2 {font-size:1.3rem; font-weight:650; margin:0; padding:0;}
+.login-head p {opacity:.6; margin:4px 0 0; font-size:.93rem;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -113,6 +117,42 @@ def _ensure_models() -> None:
         subprocess.run([sys.executable, "data/generate_synthetic_data.py"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "-m", "src.train"], cwd=ROOT, check=True)
 
+
+# ------------------------------------------------------------------ sign-in
+def login_screen() -> None:
+    """Show the sign-in form and stop the script until the user is authenticated."""
+    if st.session_state.get("authenticated"):
+        return
+    throttle = auth.Throttle(st.session_state)
+    _, mid, _ = st.columns([1, 1.25, 1])
+    with mid:
+        st.write("")
+        st.markdown(f'<div class="login-head"><span class="logo">{LOGO}</span>'
+                    '<h2>Customer Support Ticket Assistant</h2><p>Sign in to continue</p></div>',
+                    unsafe_allow_html=True)
+        with st.form("login", border=True):
+            user = st.text_input("Username", autocomplete="username")
+            pw = st.text_input("Password", type="password", autocomplete="current-password")
+            submitted = st.form_submit_button("Sign in", type="primary", width="stretch",
+                                              icon=":material/login:")
+        if submitted:
+            wait = throttle.locked_for()
+            if wait:
+                st.error(f"Too many failed attempts. Try again in {wait} seconds.")
+            elif auth.check(user, pw):
+                throttle.reset()
+                st.session_state.update(authenticated=True, auth_user=user.strip())
+                st.rerun()
+            else:
+                throttle.fail()
+                wait = throttle.locked_for()
+                st.error(f"Too many failed attempts. Try again in {wait} seconds." if wait
+                         else "Incorrect username or password.")
+        st.caption("Access is restricted to authorised support staff.")
+    st.stop()
+
+
+login_screen()
 
 if not API_URL:
     _ensure_models()
@@ -282,6 +322,12 @@ with st.sidebar:
     st.markdown(f'<div class="brand"><span class="logo">{LOGO}</span>Ticket Assistant</div>',
                 unsafe_allow_html=True)
     st.caption("Customer support ticket intelligence")
+    u1, u2 = st.columns([3, 2], vertical_alignment="center")
+    u1.caption(f"Signed in as **{st.session_state.get('auth_user', '')}**")
+    if u2.button("Sign out", icon=":material/logout:", key="logout", width="stretch"):
+        for k in ("authenticated", "auth_user"):
+            st.session_state.pop(k, None)
+        st.rerun()
     mode = st.segmented_control("Assistant mode", ["Auto", "Offline", "Claude"], default="Auto",
                                 help="Auto uses Claude when ANTHROPIC_API_KEY is set, otherwise offline templates.")
     use_llm = {"Auto": None, "Offline": False, "Claude": True}.get(mode or "Auto")
