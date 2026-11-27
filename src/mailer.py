@@ -94,6 +94,15 @@ def is_configured() -> bool:
     return not missing_settings()
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """Prefer certifi's CA bundle: python.org builds on macOS ship without system certificates."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
 def _friendly_error(e: Exception, host: str) -> str:
     if isinstance(e, smtplib.SMTPAuthenticationError):
         if "gmail" in host:
@@ -155,7 +164,7 @@ def send_reply(to: str, subject: str, body: str, ticket_id: str = "") -> dict:
         msg["Reply-To"] = c["sender"]
     msg.set_content(body)
     try:
-        ctx = ssl.create_default_context()
+        ctx = _ssl_context()
         if c["port"] == 465:
             server = smtplib.SMTP_SSL(c["host"], c["port"], context=ctx, timeout=30)
         else:

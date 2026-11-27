@@ -11,3 +11,4 @@ requests==2.34.2
 anthropic==2.14.0
 openpyxl==3.1.5
 pypdf==5.4.0
+certifi==2026.11.20
