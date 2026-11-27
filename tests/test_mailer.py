@@ -15,13 +15,15 @@ class FakeSMTP:
     """Records what the mailer does instead of talking to a real server."""
     instances: list["FakeSMTP"] = []
     fail_login = False
+    drop_ports: set[int] = set()  # ports whose server hangs up after the greeting
 
     def __init__(self, host, port, timeout=None, context=None):
         self.host, self.port, self.sent, self.login_args, self.tls = host, port, [], None, False
         FakeSMTP.instances.append(self)
 
     def ehlo(self):
-        pass
+        if self.port in FakeSMTP.drop_ports:
+            raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
 
     def has_extn(self, name):
         return name == "starttls"
@@ -51,7 +53,7 @@ def clean_env(monkeypatch, tmp_path):
     monkeypatch.setattr(mailer, "LOG_PATH", tmp_path / "sent.jsonl")
     monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
-    FakeSMTP.instances, FakeSMTP.fail_login = [], False
+    FakeSMTP.instances, FakeSMTP.fail_login, FakeSMTP.drop_ports = [], False, set()
 
 
 def gmail(monkeypatch, password="abcd efgh ijkl mnop"):
@@ -108,3 +110,27 @@ def test_blocks_placeholders_and_bad_address(monkeypatch):
         mailer.send_reply("not-an-email", "Re: x", "Body")
     with pytest.raises(ValueError):
         mailer.send_reply("c@example.com", "Re: x", "Dear [NAME], ...")
+
+
+def test_falls_back_to_ssl_port_when_587_is_cut_off(monkeypatch):
+    gmail(monkeypatch)
+    FakeSMTP.drop_ports = {587}
+    rec = mailer.send_reply("c@example.com", "Re: x", "Body")
+    assert rec["status"] == "sent", rec["error"]
+    assert [s.port for s in FakeSMTP.instances] == [587, 465] and FakeSMTP.instances[1].sent
+
+
+def test_reports_each_port_when_all_fail(monkeypatch):
+    gmail(monkeypatch)
+    FakeSMTP.drop_ports = {587, 465}
+    rec = mailer.send_reply("c@example.com", "Re: x", "Body")
+    assert rec["status"] == "failed"
+    assert "port 587, greeting" in rec["error"] and "port 465, greeting" in rec["error"]
+    assert "closed the connection" in rec["error"]
+
+
+def test_wrong_password_is_not_retried(monkeypatch):
+    gmail(monkeypatch, password="wrong")
+    FakeSMTP.fail_login = True
+    mailer.send_reply("c@example.com", "Re: x", "Body")
+    assert len(FakeSMTP.instances) == 1

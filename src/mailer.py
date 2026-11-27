@@ -103,6 +103,37 @@ def _ssl_context() -> ssl.SSLContext:
         return ssl.create_default_context()
 
 
+class _SendError(Exception):
+    def __init__(self, stage: str, cause: Exception):
+        super().__init__(f"{stage}: {cause}")
+        self.stage, self.cause = stage, cause
+
+
+def _deliver(c: dict, port: int, msg: EmailMessage) -> None:
+    """One delivery attempt on one port; raises _SendError naming the step that failed."""
+    ctx = _ssl_context()
+    stage = "connecting"
+    try:
+        if port == 465:
+            server = smtplib.SMTP_SSL(c["host"], port, context=ctx, timeout=30)
+        else:
+            server = smtplib.SMTP(c["host"], port, timeout=30)
+        with server:
+            stage = "greeting"
+            server.ehlo()
+            if port != 465 and server.has_extn("starttls"):
+                stage = "starting TLS"
+                server.starttls(context=ctx)
+                server.ehlo()
+            if c["user"] and c["password"]:
+                stage = "logging in"
+                server.login(c["user"], c["password"])
+            stage = "sending"
+            server.send_message(msg)
+    except Exception as e:  # noqa: BLE001 - wrapped with the failing step
+        raise _SendError(stage, e) from e
+
+
 def _friendly_error(e: Exception, host: str) -> str:
     if isinstance(e, smtplib.SMTPAuthenticationError):
         if "gmail" in host:
@@ -111,8 +142,10 @@ def _friendly_error(e: Exception, host: str) -> str:
         return "The mail server rejected the username / password."
     if isinstance(e, smtplib.SMTPRecipientsRefused):
         return "The mail server refused the recipient address."
-    if isinstance(e, (OSError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)):
-        return f"Could not connect to {host}: {e}"
+    if isinstance(e, smtplib.SMTPServerDisconnected):
+        return f"{host} closed the connection ({e})"
+    if isinstance(e, OSError):  # includes SMTPConnectError, timeouts, DNS and TLS failures
+        return f"could not connect to {host} ({e})"
     return f"{type(e).__name__}: {e}"
 
 
@@ -163,23 +196,20 @@ def send_reply(to: str, subject: str, body: str, ticket_id: str = "") -> dict:
     if c["user"] and c["user"] != c["sender"]:
         msg["Reply-To"] = c["sender"]
     msg.set_content(body)
-    try:
-        ctx = _ssl_context()
-        if c["port"] == 465:
-            server = smtplib.SMTP_SSL(c["host"], c["port"], context=ctx, timeout=30)
-        else:
-            server = smtplib.SMTP(c["host"], c["port"], timeout=30)
-            server.ehlo()
-            if server.has_extn("starttls"):
-                server.starttls(context=ctx)
-                server.ehlo()
-        with server:
-            if c["user"] and c["password"]:
-                server.login(c["user"], c["password"])
-            server.send_message(msg)
-        rec["status"] = "sent"
-    except Exception as e:  # noqa: BLE001 - surfaced to the agent and logged
-        rec["status"], rec["error"] = "failed", _friendly_error(e, c["host"])
+    # Port 587 (STARTTLS) is sometimes cut off from cloud hosts; 465 (SSL) usually still works, and vice versa.
+    ports = [c["port"]] + [p for p in (465, 587) if p != c["port"]]
+    errors = []
+    for port in ports:
+        try:
+            _deliver(c, port, msg)
+            rec["status"], rec["error"] = "sent", ""
+            break
+        except _SendError as e:
+            errors.append(f"port {port}, {e.stage}: {_friendly_error(e.cause, c['host'])}")
+            if isinstance(e.cause, (smtplib.SMTPAuthenticationError, smtplib.SMTPRecipientsRefused)):
+                break  # wrong password / bad address: another port won't help
+    if rec["status"] != "sent":
+        rec["status"], rec["error"] = "failed", " | ".join(errors)
     _log(rec)
     return rec
 
