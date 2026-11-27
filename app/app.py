@@ -25,6 +25,19 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+
+def _load_streamlit_secrets() -> None:
+    """Streamlit Cloud keeps keys in Settings -> Secrets; expose them like .env values."""
+    try:
+        items = dict(st.secrets)
+    except Exception:  # noqa: BLE001 - no secrets.toml locally is normal
+        return
+    for k, v in items.items():
+        if isinstance(v, (str, int, float)) and str(v).strip():
+            os.environ.setdefault(k, str(v))
+
+
+_load_streamlit_secrets()
 from src import ingest, mailer  # noqa: E402  (mailer also loads .env)
 
 API_URL = os.getenv("API_URL", "").rstrip("/")
@@ -171,7 +184,8 @@ def email_composer(r: dict, key: str, to_default: str, ticket_subject: str, tick
                 st.success(f"Sent to {to}.")
                 st.session_state.setdefault("sent_ids", set()).add(ticket_id)
             elif rec["status"] == "dry_run":
-                st.info(f"Dry run: logged, but not sent to {to}. Add SMTP settings to .env to send for real.")
+                st.info(f"Dry run: logged, but not sent to {to}. Missing: {', '.join(mailer.missing_settings())} "
+                        "(add them to .env, or to Settings → Secrets on Streamlit Cloud).")
             else:
                 st.error(f"Sending failed: {rec['error']}")
 
@@ -258,13 +272,21 @@ with st.sidebar:
     cfg = mailer.config()
     if mailer.is_configured():
         st.markdown(f"📧 Mail: ✅ `{cfg['sender']}` via `{cfg['host']}`")
+        if st.button("Send test e-mail to myself", icon="🧪", key="smtp_test"):
+            with st.spinner("Sending test e-mail…"):
+                rec = mailer.send_test()
+            if rec["status"] == "sent":
+                st.success(f"Test e-mail sent to {rec['to']}.")
+            else:
+                st.error(rec["error"] or "Sending failed.")
     else:
-        st.markdown("📧 Mail: ⚠️ dry run (no SMTP)")
+        st.markdown("📧 Mail: ⚠️ dry run — missing " + ", ".join(f"`{m}`" for m in mailer.missing_settings()))
         with st.expander("How to enable sending"):
-            st.code("SMTP_HOST=smtp.gmail.com\nSMTP_PORT=587\nSMTP_USER=you@gmail.com\n"
-                    "SMTP_PASSWORD=<16-char app password>\nSMTP_FROM=Support Team <you@gmail.com>", language="bash")
-            st.caption("Add these to `.env` in the project root and restart. For Gmail, create an App Password "
-                       "(Google Account → Security → 2-Step Verification → App passwords).")
+            st.code('SMTP_USER="you@gmail.com"\nSMTP_PASSWORD="abcd efgh ijkl mnop"   # 16-char App Password\n'
+                    'SMTP_FROM="Support Team <you@gmail.com>"   # optional', language="toml")
+            st.caption("Locally: put these in `.env` in the project root and restart. On Streamlit Cloud: "
+                       "app → Settings → Secrets. Gmail needs an App Password (Google Account → Security → "
+                       "2-Step Verification → App passwords). Host and port are filled in for Gmail / Outlook / Yahoo.")
     st.divider()
     st.caption("PII is masked before any text reaches an LLM. Every draft must be reviewed by an agent "
                "before it is sent.")

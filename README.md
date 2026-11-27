@@ -137,6 +137,15 @@ export ANTHROPIC_API_KEY=...     # or put it in .env (see .env.example); never c
 - Without a key, or if the call fails, it runs in **offline mode**: templates plus retrieved policy bullets, with no free-text generation.
 - The UI and API always report which mode was used.
 
+### E-mail replies
+Agents can send the reviewed reply straight to the customer from the dashboard.
+- Set `SMTP_USER` and `SMTP_PASSWORD` (plus optional `SMTP_FROM`) in `.env`, or in **Settings → Secrets** on Streamlit Cloud.
+- For Gmail, use a 16-character **App Password** (Google Account → Security → 2-Step Verification → App passwords).
+- Host and port are inferred for Gmail, Outlook and Yahoo.
+- Use the sidebar's **Send test e-mail to myself** button to check the setup.
+- Without credentials the app runs in **dry-run** mode: replies are logged in the *Sent mail* tab but not sent.
+- Replies that still contain masked placeholders (`[NAME]`, `[ORDER_ID]`) are blocked, and escalated tickets need explicit approval.
+
 ### Docker
 ```bash
 docker compose up --build        # API on :8000, dashboard on :8501
@@ -146,6 +155,12 @@ docker build -t support-ticket-ai . && docker run -p 8000:8000 -e ANTHROPIC_API_
 The image generates the synthetic data and trains the models at build time, so it needs no local artefacts.
 
 ### Cloud deployment
+**Streamlit Community Cloud (free, easiest):**
+1. On share.streamlit.io choose **Create app**.
+2. Pick this repo, branch `main`, main file `app/app.py`, and Python 3.12.
+3. Add `ANTHROPIC_API_KEY` / `SMTP_*` under **Settings → Secrets** (TOML, e.g. `SMTP_USER = "you@gmail.com"`).
+4. The first launch generates the data and trains the models (about 1 minute).
+
 Any container platform works: Render, Railway, Google Cloud Run, Azure Container Apps, AWS App Runner, or Hugging Face Spaces (Docker).
 
 Example for **Render**:

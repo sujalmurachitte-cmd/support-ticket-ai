@@ -7,8 +7,11 @@ Configure in .env (or the environment):
     SMTP_PASSWORD=app-password  # Gmail: create an App Password, not your normal password
     SMTP_FROM="Support Team <you@gmail.com>"   # optional, defaults to SMTP_USER
 
-Without SMTP_HOST, send_reply() runs in dry-run mode: nothing leaves the machine, but the
-message is still written to logs/sent_emails.jsonl so the flow can be demoed.
+On Streamlit Community Cloud put the same keys in the app's Settings -> Secrets instead of .env.
+For a Gmail / Outlook / Yahoo address SMTP_HOST and SMTP_PORT can be left out - they are inferred.
+
+Until SMTP_USER and SMTP_PASSWORD are set, send_reply() runs in dry-run mode: nothing leaves the
+machine, but the message is still written to logs/sent_emails.jsonl so the flow can be demoed.
 """
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ import smtplib
 import ssl
 from datetime import datetime, timezone
 from email.message import EmailMessage
-from email.utils import make_msgid
+from email.utils import formatdate, make_msgid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,20 +48,63 @@ def load_dotenv(path: Path = ROOT / ".env") -> None:
 load_dotenv()
 
 
+KNOWN_HOSTS = {
+    "gmail.com": "smtp.gmail.com", "googlemail.com": "smtp.gmail.com",
+    "outlook.com": "smtp-mail.outlook.com", "hotmail.com": "smtp-mail.outlook.com",
+    "live.com": "smtp-mail.outlook.com", "yahoo.com": "smtp.mail.yahoo.com",
+}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _env(key: str) -> str:
+    return (os.getenv(key) or "").strip().strip('"').strip("'")
+
+
 def config() -> dict:
-    user = os.getenv("SMTP_USER", "")
-    return {
-        "host": os.getenv("SMTP_HOST", ""),
-        "port": int(os.getenv("SMTP_PORT", "587") or 587),
-        "user": user,
-        "password": os.getenv("SMTP_PASSWORD", ""),
-        "sender": os.getenv("SMTP_FROM", "") or user,
-    }
+    user = _env("SMTP_USER")
+    host = _env("SMTP_HOST") or KNOWN_HOSTS.get(user.rpartition("@")[2].lower(), "")
+    try:
+        port = int(_env("SMTP_PORT") or 587)
+    except ValueError:
+        port = 587
+    password = _env("SMTP_PASSWORD")
+    if host.endswith("gmail.com"):
+        password = password.replace(" ", "")  # Google shows app passwords as "abcd efgh ijkl mnop"
+    return {"host": host, "port": port, "user": user, "password": password,
+            "sender": _env("SMTP_FROM") or user}
+
+
+def missing_settings() -> list[str]:
+    """Which settings still have to be filled in before real e-mails can be sent."""
+    c = config()
+    out = []
+    if not c["host"]:
+        out.append("SMTP_HOST")
+    if c["host"] not in LOCAL_HOSTS:  # a local relay/debug server needs no login
+        if not c["user"]:
+            out.append("SMTP_USER")
+        if not c["password"]:
+            out.append("SMTP_PASSWORD")
+    if not c["sender"]:
+        out.append("SMTP_FROM")
+    return out
 
 
 def is_configured() -> bool:
-    c = config()
-    return bool(c["host"] and c["sender"])
+    return not missing_settings()
+
+
+def _friendly_error(e: Exception, host: str) -> str:
+    if isinstance(e, smtplib.SMTPAuthenticationError):
+        if "gmail" in host:
+            return ("Gmail rejected the login. Use a 16-character App Password (Google Account -> Security -> "
+                    "2-Step Verification -> App passwords), not your normal password.")
+        return "The mail server rejected the username / password."
+    if isinstance(e, smtplib.SMTPRecipientsRefused):
+        return "The mail server refused the recipient address."
+    if isinstance(e, (OSError, smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)):
+        return f"Could not connect to {host}: {e}"
+    return f"{type(e).__name__}: {e}"
 
 
 def valid_address(addr: str) -> bool:
@@ -104,6 +150,9 @@ def send_reply(to: str, subject: str, body: str, ticket_id: str = "") -> dict:
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = c["sender"], to, subject
     msg["Message-ID"] = make_msgid()
+    msg["Date"] = formatdate(localtime=True)
+    if c["user"] and c["user"] != c["sender"]:
+        msg["Reply-To"] = c["sender"]
     msg.set_content(body)
     try:
         ctx = ssl.create_default_context()
@@ -121,6 +170,17 @@ def send_reply(to: str, subject: str, body: str, ticket_id: str = "") -> dict:
             server.send_message(msg)
         rec["status"] = "sent"
     except Exception as e:  # noqa: BLE001 - surfaced to the agent and logged
-        rec["status"], rec["error"] = "failed", str(e)
+        rec["status"], rec["error"] = "failed", _friendly_error(e, c["host"])
     _log(rec)
     return rec
+
+
+def send_test(to: str | None = None) -> dict:
+    """Send a short test message (to the sender's own address by default) to verify the settings."""
+    c = config()
+    to = to or c["user"] or c["sender"]
+    if "<" in to:
+        to = to.split("<", 1)[1].rstrip(">")
+    return send_reply(to, "Support Ticket Assistant - test e-mail",
+                      "This is a test message from the Support Ticket Assistant.\n\n"
+                      "If you can read it, e-mail sending is set up correctly.", ticket_id="TEST")
