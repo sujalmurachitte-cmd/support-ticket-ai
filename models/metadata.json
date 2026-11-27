@@ -1,0 +1,142 @@
+{
+  "model_version": "1.0.0",
+  "trained_at": "2026-11-26T19:14:10+00:00",
+  "dataset": {
+    "path": "data/raw/support_tickets.csv",
+    "sha256_16": "8c946cc6fadb22cc",
+    "rows_raw": 9180,
+    "rows_clean": 8991,
+    "synthetic": true
+  },
+  "libraries": {
+    "scikit-learn": "1.9.1",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5"
+  },
+  "inputs": [
+    "text",
+    "text_model",
+    "channel"
+  ],
+  "category_metrics": {
+    "accuracy": 0.9433,
+    "macro_f1": 0.9377,
+    "weighted_f1": 0.943,
+    "per_class": {
+      "Account Access": {
+        "precision": 0.9216300940438872,
+        "recall": 0.9639344262295082,
+        "f1-score": 0.9423076923076923,
+        "support": 305.0
+      },
+      "Billing": {
+        "precision": 0.9498607242339833,
+        "recall": 0.9368131868131868,
+        "f1-score": 0.9432918395573997,
+        "support": 364.0
+      },
+      "Complaint": {
+        "precision": 0.9574468085106383,
+        "recall": 0.8256880733944955,
+        "f1-score": 0.8866995073891626,
+        "support": 109.0
+      },
+      "Delivery": {
+        "precision": 0.9287833827893175,
+        "recall": 0.9571865443425076,
+        "f1-score": 0.9427710843373494,
+        "support": 327.0
+      },
+      "Product Inquiry": {
+        "precision": 0.9503105590062112,
+        "recall": 0.9161676646706587,
+        "f1-score": 0.9329268292682927,
+        "support": 167.0
+      },
+      "Refund Request": {
+        "precision": 0.9701492537313433,
+        "recall": 0.9420289855072463,
+        "f1-score": 0.9558823529411765,
+        "support": 207.0
+      },
+      "Technical Issue": {
+        "precision": 0.948170731707317,
+        "recall": 0.971875,
+        "f1-score": 0.9598765432098766,
+        "support": 320.0
+      },
+      "accuracy": 0.943301834352418,
+      "macro avg": {
+        "precision": 0.9466216505746712,
+        "recall": 0.9305276972796576,
+        "f1-score": 0.9376794070015642,
+        "support": 1799.0
+      },
+      "weighted avg": {
+        "precision": 0.9437786234725342,
+        "recall": 0.943301834352418,
+        "f1-score": 0.9430380144581769,
+        "support": 1799.0
+      }
+    }
+  },
+  "category_classes": [
+    "Account Access",
+    "Billing",
+    "Complaint",
+    "Delivery",
+    "Product Inquiry",
+    "Refund Request",
+    "Technical Issue"
+  ],
+  "priority_metrics": {
+    "accuracy": 0.6732,
+    "macro_f1": 0.6762,
+    "weighted_f1": 0.6725,
+    "per_class": {
+      "Critical": {
+        "precision": 0.6151315789473685,
+        "recall": 0.722007722007722,
+        "f1-score": 0.6642984014209592,
+        "support": 259.0
+      },
+      "High": {
+        "precision": 0.65625,
+        "recall": 0.6,
+        "f1-score": 0.6268656716417911,
+        "support": 560.0
+      },
+      "Low": {
+        "precision": 0.7100591715976331,
+        "recall": 0.7407407407407407,
+        "f1-score": 0.7250755287009063,
+        "support": 324.0
+      },
+      "Medium": {
+        "precision": 0.6945736434108527,
+        "recall": 0.6829268292682927,
+        "f1-score": 0.6887009992313605,
+        "support": 656.0
+      },
+      "accuracy": 0.6731517509727627,
+      "macro avg": {
+        "precision": 0.6690035984889636,
+        "recall": 0.6864188230041889,
+        "f1-score": 0.6762351502487542,
+        "support": 1799.0
+      },
+      "weighted avg": {
+        "precision": 0.6739958647151312,
+        "recall": 0.6731517509727627,
+        "f1-score": 0.6724904885393538,
+        "support": 1799.0
+      }
+    }
+  },
+  "priority_classes": [
+    "Critical",
+    "High",
+    "Low",
+    "Medium"
+  ]
+}

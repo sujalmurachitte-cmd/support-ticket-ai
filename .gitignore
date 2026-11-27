@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env
+logs/
+# real ticket exports must never be committed; the synthetic set can be regenerated
+data/raw/*.csv
+!data/raw/.gitkeep
+data/processed/*.csv
+!data/processed/.gitkeep
+# models are reproducible with `python -m src.train`
+models/*.joblib
+.DS_Store

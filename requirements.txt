@@ -1,0 +1,13 @@
+# Runtime: API + Streamlit dashboard (what the Docker image installs)
+numpy==2.5.5
+pandas==3.1.1
+scikit-learn==1.9.1
+joblib==1.6.0
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+streamlit==1.67.0
+requests==2.34.2
+anthropic==2.14.0
+openpyxl==3.1.5
+pypdf==5.4.0

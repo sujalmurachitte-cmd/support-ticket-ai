@@ -1,0 +1,8 @@
+model,accuracy,macro_f1,params
+BiLSTM (trained from scratch),0.9439,0.9384,0.2M
+Fine-tuned MiniLM transformer,0.9439,0.9384,22M fine-tuned
+Word+char TF-IDF + calibrated SVM (prod),0.9433,0.9377,sparse
+TF-IDF + Logistic Regression,0.9422,0.9361,sparse
+MiniLM embeddings + LR,0.9394,0.9327,22M frozen + 2.7k
+Keyword rules,0.7832,0.7387,sparse
+Majority class,0.2023,0.0481,sparse

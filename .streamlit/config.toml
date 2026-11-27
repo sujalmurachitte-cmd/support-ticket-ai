@@ -1,0 +1,7 @@
+[theme]
+primaryColor = "#6366f1"
+font = "sans serif"
+baseRadius = "medium"
+
+[server]
+maxUploadSize = 50
