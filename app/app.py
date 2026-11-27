@@ -43,38 +43,50 @@ from src import ingest, mailer  # noqa: E402  (mailer also loads .env)
 API_URL = os.getenv("API_URL", "").rstrip("/")
 MAX_BULK = 500
 
-st.set_page_config(page_title="Support Ticket Assistant", page_icon="🎫", layout="wide")
+st.set_page_config(page_title="Support Ticket Assistant", page_icon=":material/confirmation_number:", layout="wide")
 
 # ------------------------------------------------------------------ styling
+LOGO = ('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+        'stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 '
+        '2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 11v2"/>'
+        '<path d="M13 17v2"/></svg>')
+ALERT = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+         'stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 '
+         '1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>')
+
 st.markdown("""
 <style>
-.block-container {padding-top: 1.6rem; max-width: 1400px;}
-.hero {
-  background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 55%, #db2777 100%);
-  border-radius: 18px; padding: 26px 32px; color: #fff; margin-bottom: 18px;
-  box-shadow: 0 10px 30px rgba(79,70,229,.25);
-}
-.hero h1 {color:#fff; margin:0; font-size:2rem; font-weight:800; letter-spacing:-.02em;}
-.hero p {color:rgba(255,255,255,.88); margin:.35rem 0 0; font-size:1rem;}
-.hero .chips {margin-top:14px; display:flex; gap:8px; flex-wrap:wrap;}
-.hero .chip {background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.3);
-  padding:3px 12px; border-radius:999px; font-size:.8rem;}
-.kpi {border-radius:14px; padding:16px 18px; border:1px solid rgba(128,128,128,.22);
-  background: var(--secondary-background-color);}
-.kpi .label {font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; opacity:.7;}
-.kpi .value {font-size:1.55rem; font-weight:750; margin-top:2px; line-height:1.25;}
-.kpi .sub {font-size:.82rem; opacity:.7; margin-top:2px;}
-.pill {display:inline-block; padding:2px 12px; border-radius:999px; font-weight:650; font-size:.95rem;}
-.p-Critical {background:#fee2e2; color:#b91c1c;} .p-High {background:#ffedd5; color:#c2410c;}
-.p-Medium {background:#fef9c3; color:#a16207;} .p-Low {background:#dcfce7; color:#15803d;}
-.escalate {border-left:5px solid #dc2626; background:rgba(220,38,38,.08); padding:12px 16px;
-  border-radius:10px; margin:6px 0 14px;}
-div[data-testid="stTabs"] button p {font-size:1rem; font-weight:600;}
+.block-container {padding-top: 2.4rem; max-width: 1200px;}
+.app-header {display:flex; align-items:center; gap:14px; padding-bottom:20px; margin-bottom:6px;
+  border-bottom:1px solid rgba(128,128,128,.18);}
+.logo {width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  color:#2563eb; background:rgba(37,99,235,.10); flex:none;}
+.app-header h1 {font-size:1.45rem; font-weight:650; margin:0; padding:0; letter-spacing:-.01em; line-height:1.2;}
+.app-header p {margin:3px 0 0; opacity:.6; font-size:.93rem;}
+.kpi {padding:14px 16px; border:1px solid rgba(128,128,128,.2); border-radius:10px; height:100%;}
+.kpi .label {font-size:.8rem; opacity:.6;}
+.kpi .value {font-size:1.3rem; font-weight:600; margin-top:4px; line-height:1.3;}
+.kpi .sub {font-size:.8rem; opacity:.55; margin-top:2px;}
+.section {font-size:.75rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; opacity:.55;
+  margin:2px 0 8px;}
+.pill {display:inline-flex; align-items:center; gap:8px;}
+.pill::before {content:""; width:9px; height:9px; border-radius:50%; background:var(--c);}
+.p-Critical {--c:#c2410c;} .p-High {--c:#ea8a26;} .p-Medium {--c:#94a3b8;} .p-Low {--c:#16a34a;}
+.notice {display:flex; gap:10px; align-items:center; border:1px solid rgba(194,65,12,.35);
+  background:rgba(194,65,12,.06); padding:11px 14px; border-radius:10px; margin:4px 0 16px; font-size:.93rem;}
+.notice svg {color:#c2410c; flex:none;}
+.status {display:flex; align-items:center; gap:9px; font-size:.88rem; margin:6px 0;}
+.status .dot {width:8px; height:8px; border-radius:50%; flex:none;}
+.dot.on {background:#16a34a;} .dot.off {background:#94a3b8;}
+.status code {font-size:.8rem;}
+.brand {display:flex; align-items:center; gap:10px; font-weight:650; font-size:1.05rem; margin-bottom:2px;}
+.brand .logo {width:32px; height:32px; border-radius:8px;}
 </style>
 """, unsafe_allow_html=True)
 
 PRIORITY_ORDER = ["Critical", "High", "Medium", "Low"]
-PRIORITY_COLORS = ["#dc2626", "#ea580c", "#ca8a04", "#16a34a"]
+PRIORITY_COLORS = ["#c2410c", "#ea8a26", "#94a3b8", "#16a34a"]
+ACCENT = "#2563eb"
 
 EXAMPLES = {
     "— choose an example —": ("", "", "Email"),
@@ -145,6 +157,15 @@ def kpi(col, label: str, value: str, sub: str = ""):
                  f'<div class="sub">{sub}</div></div>', unsafe_allow_html=True)
 
 
+def section(title: str):
+    st.markdown(f'<div class="section">{title}</div>', unsafe_allow_html=True)
+
+
+def status(on: bool, text: str):
+    st.markdown(f'<div class="status"><span class="dot {"on" if on else "off"}"></span>{text}</div>',
+                unsafe_allow_html=True)
+
+
 def pill(priority: str) -> str:
     return f'<span class="pill p-{priority}">{priority}</span>'
 
@@ -152,7 +173,7 @@ def pill(priority: str) -> str:
 def email_composer(r: dict, key: str, to_default: str, ticket_subject: str, ticket_id: str, name: str = ""):
     """Editable reply + send button. Edits persist in session_state under `key`."""
     with st.container(border=True):
-        st.markdown("#### ✉️ Reply to customer")
+        section("Reply to customer")
         c1, c2 = st.columns([1, 1])
         to = c1.text_input("To", to_default, key=f"{key}_to", placeholder="customer@example.com")
         subj = c2.text_input("Subject", f"Re: {ticket_subject}" if ticket_subject else "Re: your support request",
@@ -172,8 +193,8 @@ def email_composer(r: dict, key: str, to_default: str, ticket_subject: str, tick
         if problems:
             st.caption("To send: " + "; ".join(problems) + ".")
 
-        label = "Send e-mail" if mailer.is_configured() else "Send (dry run — SMTP not configured)"
-        if st.button(label, type="primary", key=f"{key}_send", icon="📨",
+        label = "Send e-mail" if mailer.is_configured() else "Send (dry run)"
+        if st.button(label, type="primary", key=f"{key}_send", icon=":material/send:",
                      disabled=bool(problems) or not ok_review):
             try:
                 rec = mailer.send_reply(to, subj, body, ticket_id=ticket_id)
@@ -194,7 +215,7 @@ def analysis_view(r: dict, key: str, to_default: str, ticket_subject: str, ticke
                   name: str = "", probs: tuple | None = None):
     if r["escalate_to_human"]:
         why = ", ".join(r["risk_flags"]) if r["risk_flags"] else "critical priority, complaint or low confidence"
-        st.markdown(f'<div class="escalate">⚠️ <b>Escalate to a human / team lead</b> · {why}</div>',
+        st.markdown(f'<div class="notice">{ALERT}<div><b>Escalate to a team lead</b> · {why}</div></div>',
                     unsafe_allow_html=True)
 
     k1, k2, k3, k4 = st.columns(4)
@@ -209,34 +230,34 @@ def analysis_view(r: dict, key: str, to_default: str, ticket_subject: str, ticke
     left, right = st.columns([3, 2], gap="large")
     with left:
         with st.container(border=True):
-            st.markdown("#### 📝 Summary")
+            section("Summary")
             st.write(r["summary"])
         email_composer(r, key, to_default, ticket_subject, ticket_id, name)
     with right:
         with st.container(border=True):
-            st.markdown("#### ✅ Suggested actions")
+            section("Suggested actions")
             for a in r["action_items"]:
                 st.markdown(f"- {a}")
         with st.container(border=True):
-            st.markdown("#### ❓ Ask the customer for")
+            section("Ask the customer for")
             if r["missing_information"]:
                 for m in r["missing_information"]:
                     st.markdown(f"- {m}")
             else:
                 st.markdown("_Nothing obvious missing._")
         with st.container(border=True):
-            st.markdown("#### 📚 Knowledge base (RAG)")
+            section("Knowledge base sources")
             for p in r["kb_passages"]:
-                st.markdown(f"- **{p['title']}**  \n  `{p['source']}` · score {p['score']:.2f}")
+                st.markdown(f"**{p['title']}**  \n:gray[{p['source']} · relevance {p['score']:.2f}]")
 
     if probs:
         with st.expander("Model confidence breakdown"):
             c1, c2 = st.columns(2)
-            c1.bar_chart(pd.Series(probs[0], name="probability"), horizontal=True, color="#6366f1")
-            c2.bar_chart(pd.Series(probs[1], name="probability"), horizontal=True, color="#db2777")
+            c1.bar_chart(pd.Series(probs[0], name="probability"), horizontal=True, color=ACCENT)
+            c2.bar_chart(pd.Series(probs[1], name="probability"), horizontal=True, color="#64748b")
     with st.expander("Masked ticket text (what the LLM sees)"):
         st.code(r["masked_ticket"], wrap_lines=True)
-    st.caption("ℹ️ " + r["disclaimer"])
+    st.caption(r["disclaimer"])
 
 
 def to_excel(df: pd.DataFrame) -> bytes:
@@ -258,21 +279,23 @@ def template_bytes() -> bytes:
 
 # ------------------------------------------------------------------ sidebar
 with st.sidebar:
-    st.markdown("## 🎫 Ticket Assistant")
-    st.caption("Customer Support Ticket Intelligence")
+    st.markdown(f'<div class="brand"><span class="logo">{LOGO}</span>Ticket Assistant</div>',
+                unsafe_allow_html=True)
+    st.caption("Customer support ticket intelligence")
     mode = st.segmented_control("Assistant mode", ["Auto", "Offline", "Claude"], default="Auto",
                                 help="Auto uses Claude when ANTHROPIC_API_KEY is set, otherwise offline templates.")
     use_llm = {"Auto": None, "Offline": False, "Claude": True}.get(mode or "Auto")
     st.divider()
-    st.markdown("**Status**")
-    st.markdown(f"🧠 Backend: `{'API' if API_URL else 'in-process'}`")
+    section("Status")
+    status(True, f"Models: {'API' if API_URL else 'loaded in-process'}")
     if not API_URL:
         from src.assistant import llm_available
-        st.markdown(f"🤖 Claude key: {'✅ configured' if llm_available() else '— offline mode'}")
+        status(llm_available(), "Claude: connected" if llm_available() else "Claude: offline templates")
     cfg = mailer.config()
     if mailer.is_configured():
-        st.markdown(f"📧 Mail: ✅ `{cfg['sender']}` via `{cfg['host']}`")
-        if st.button("Send test e-mail to myself", icon="🧪", key="smtp_test"):
+        status(True, "E-mail: connected")
+        st.caption(cfg["user"] or cfg["sender"])
+        if st.button("Send test e-mail", icon=":material/outgoing_mail:", key="smtp_test", width="stretch"):
             with st.spinner("Sending test e-mail…"):
                 rec = mailer.send_test()
             if rec["status"] == "sent":
@@ -280,26 +303,26 @@ with st.sidebar:
             else:
                 st.error(rec["error"] or "Sending failed.")
     else:
-        st.markdown("📧 Mail: ⚠️ dry run — missing " + ", ".join(f"`{m}`" for m in mailer.missing_settings()))
-        with st.expander("How to enable sending"):
+        status(False, "E-mail: dry run")
+        with st.expander("Enable e-mail sending"):
+            st.caption("Missing: " + ", ".join(f"`{m}`" for m in mailer.missing_settings()))
             st.code('SMTP_USER="you@gmail.com"\nSMTP_PASSWORD="abcd efgh ijkl mnop"   # 16-char App Password\n'
                     'SMTP_FROM="Support Team <you@gmail.com>"   # optional', language="toml")
-            st.caption("Locally: put these in `.env` in the project root and restart. On Streamlit Cloud: "
-                       "app → Settings → Secrets. Gmail needs an App Password (Google Account → Security → "
-                       "2-Step Verification → App passwords). Host and port are filled in for Gmail / Outlook / Yahoo.")
+            st.caption("Locally: put these in `.env` and restart. On Streamlit Cloud: app → Settings → Secrets. "
+                       "Gmail needs an App Password (Google Account → Security → 2-Step Verification → "
+                       "App passwords).")
     st.divider()
-    st.caption("PII is masked before any text reaches an LLM. Every draft must be reviewed by an agent "
+    st.caption("Personal data is masked before any text reaches an LLM. Every draft is reviewed by an agent "
                "before it is sent.")
 
 # ------------------------------------------------------------------ header
-chips = "".join(f'<span class="chip">{c}</span>' for c in
-                ["Category routing", "Priority prediction", "RAG-grounded replies", "Excel · CSV · PDF import",
-                 "E-mail delivery"])
-st.markdown(f"""<div class="hero"><h1>Customer Support Ticket Assistant</h1>
-<p>Classify, prioritise and answer support tickets, one at a time or in bulk.</p>
-<div class="chips">{chips}</div></div>""", unsafe_allow_html=True)
+st.markdown(f"""<div class="app-header"><span class="logo">{LOGO}</span><div>
+<h1>Customer Support Ticket Assistant</h1>
+<p>Route, prioritise and reply to support tickets, one at a time or in bulk.</p></div></div>""",
+            unsafe_allow_html=True)
 
-tab_single, tab_bulk, tab_sent = st.tabs(["✉️  Single ticket", "📥  Bulk import", "📤  Sent mail"])
+tab_single, tab_bulk, tab_sent = st.tabs([":material/description: Single ticket", ":material/upload_file: Bulk import",
+                                       ":material/outbox: Sent mail"])
 
 # ------------------------------------------------------------------ single ticket
 with tab_single:
@@ -312,7 +335,7 @@ with tab_single:
         description = st.text_area("Ticket description", d0, height=140)
         cust_email = c3.text_input("Customer e-mail", ingest.first_email(subject + " " + description),
                                    placeholder="auto-detected from the ticket")
-        go = st.button("Analyze ticket", type="primary", icon="✨",
+        go = st.button("Analyze ticket", type="primary", icon=":material/arrow_forward:",
                        disabled=len((subject + description).strip()) < 5)
 
     if go:
@@ -340,7 +363,7 @@ with tab_bulk:
             files = st.file_uploader("Upload tickets: Excel (.xlsx), CSV or PDF", type=["xlsx", "csv", "pdf"],
                                      accept_multiple_files=True)
         with u2:
-            st.download_button("Download Excel template", template_bytes(), "ticket_template.xlsx", icon="📄",
+            st.download_button("Download Excel template", template_bytes(), "ticket_template.xlsx", icon=":material/download:",
                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                width="stretch")
             per_page = st.toggle("PDF: one ticket per page", value=False,
@@ -374,7 +397,7 @@ with tab_bulk:
                 "channel": st.column_config.SelectboxColumn("Channel", options=ingest.CHANNELS),
                 "customer_email": st.column_config.TextColumn("Customer e-mail"),
             })
-        if st.button(f"Analyze {len(tickets)} tickets", type="primary", icon="⚡"):
+        if st.button(f"Analyze {len(tickets)} tickets", type="primary", icon=":material/arrow_forward:"):
             bar = st.progress(0.0, text="Analyzing tickets…")
             results = []
             for i, row in enumerate(tickets.fillna("").to_dict("records")):
@@ -414,7 +437,7 @@ with tab_bulk:
 
         if not table.empty:
             st.divider()
-            st.markdown("### 📊 Batch overview")
+            st.markdown("#### Batch overview")
             k1, k2, k3, k4 = st.columns(4)
             urgent = table["priority"].isin(["Critical", "High"]).sum()
             kpi(k1, "Tickets analysed", str(len(table)), f"{len(failed)} failed" if failed else "all succeeded")
@@ -428,20 +451,20 @@ with tab_bulk:
             with g1, st.container(border=True):
                 st.markdown("**Tickets by category**")
                 cat = table["category"].value_counts().rename_axis("category").reset_index(name="tickets")
-                st.altair_chart(alt.Chart(cat).mark_bar(cornerRadiusEnd=4, color="#6366f1").encode(
+                st.altair_chart(alt.Chart(cat).mark_bar(cornerRadiusEnd=3, color=ACCENT).encode(
                     x=alt.X("tickets:Q", title=None), y=alt.Y("category:N", sort="-x", title=None),
                     tooltip=["category", "tickets"]).properties(height=240), width="stretch")
             with g2, st.container(border=True):
                 st.markdown("**Tickets by priority**")
                 pri = table["priority"].value_counts().reindex(PRIORITY_ORDER, fill_value=0)
                 pri = pri.rename_axis("priority").reset_index(name="tickets")
-                st.altair_chart(alt.Chart(pri).mark_bar(cornerRadiusEnd=4).encode(
+                st.altair_chart(alt.Chart(pri).mark_bar(cornerRadiusEnd=3).encode(
                     x=alt.X("tickets:Q", title=None), y=alt.Y("priority:N", sort=PRIORITY_ORDER, title=None),
                     color=alt.Color("priority:N", scale=alt.Scale(domain=PRIORITY_ORDER, range=PRIORITY_COLORS),
                                     legend=None),
                     tooltip=["priority", "tickets"]).properties(height=240), width="stretch")
 
-            st.markdown("### 🗂️ Results")
+            st.markdown("#### Results")
             st.caption("Tick **Send** for the replies you want to e-mail, or click a row's ticket below to review "
                        "and edit its reply first.")
             prio_rank = {p: i for i, p in enumerate(PRIORITY_ORDER)}
@@ -461,14 +484,14 @@ with tab_bulk:
 
             drafts = {x["ticket"]["ticket_id"]: x["r"]["draft_response"] for x in ok}
             export = table.drop(columns=["send"]).assign(draft_response=table["ticket_id"].map(drafts))
-            st.download_button("Download results (.xlsx)", to_excel(export), "ticket_analysis.xlsx", icon="⬇️",
+            st.download_button("Download results (.xlsx)", to_excel(export), "ticket_analysis.xlsx", icon=":material/download:",
                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
             # ---- bulk send
             chosen = edited[edited["send"]]
             if len(chosen):
                 with st.container(border=True):
-                    st.markdown(f"#### 📨 Send {len(chosen)} selected replies")
+                    section(f"Send {len(chosen)} selected replies")
                     by_id = {x["ticket"]["ticket_id"]: x for x in ok}
                     plan, skipped = [], []
                     for tid in chosen["ticket_id"]:
@@ -492,7 +515,7 @@ with tab_bulk:
                         + (f", including {n_esc} escalated ticket(s)," if n_esc else "")
                         + " and want to send them" + ("" if mailer.is_configured() else " (dry run)"),
                         key=f"bulk{bn}_confirm")
-                    if st.button(f"Send {len(plan)} e-mails", type="primary", icon="🚀",
+                    if st.button(f"Send {len(plan)} e-mails", type="primary", icon=":material/send:",
                                  disabled=not plan or not confirm, key=f"bulk{bn}_sendall"):
                         counts = {"sent": 0, "dry_run": 0, "failed": 0}
                         prog = st.progress(0.0)
@@ -508,7 +531,7 @@ with tab_bulk:
                                    " · details in the **Sent mail** tab.")
 
             # ---- per-ticket review
-            st.markdown("### 🔍 Review a ticket")
+            st.markdown("#### Review a ticket")
             labels = {f"{row.ticket_id} · {row.priority} · {row.category} · {row.subject[:60]}": row.ticket_id
                       for row in table.itertuples()}
             pick = st.selectbox("Ticket", list(labels), label_visibility="collapsed")
@@ -530,7 +553,7 @@ with tab_sent:
         kpi(k2, "Dry run", str((df["status"] == "dry_run").sum()), "SMTP not configured")
         kpi(k3, "Failed", str((df["status"] == "failed").sum()))
         st.write("")
-        icon = {"sent": "✅ sent", "dry_run": "🧪 dry run", "failed": "❌ failed"}
+        icon = {"sent": "Sent", "dry_run": "Dry run", "failed": "Failed"}
         df["status"] = df["status"].map(icon).fillna(df["status"])
         st.dataframe(df[["time", "status", "ticket_id", "to", "subject", "error", "body"]], hide_index=True,
                      width="stretch",
